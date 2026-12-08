@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>五子棋 · 双人联机对战</title>
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+:root{
+  --ink:#171412;
+  --ink2:#463d37;
+  --muted:#8b8078;
+  --paper:#f4eee4;
+  --card:#fffcf6;
+  --line:rgba(23,20,18,.10);
+  --red:#b03a2e;
+  --red-soft:rgba(176,58,46,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  height:100dvh;overflow:hidden;display:flex;flex-direction:column;
+  font-family:'Noto Sans SC',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+  color:var(--ink);-webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(1100px 560px at 6% -6%, #fbf7ef 0%, rgba(251,247,239,0) 62%),
+    radial-gradient(900px 520px at 100% 106%, #eee2cf 0%, rgba(238,226,207,0) 58%),
+    var(--paper);
+}
+.hidden{display:none!important}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:20;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:13px 26px;
+  background:rgba(244,238,228,.86);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:11px;font-family:'Noto Serif SC',serif}
+.brand .mark{width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px var(--red-soft)}
+.brand b{font-size:19px;font-weight:700;letter-spacing:.20em}
+.brand .sub{font-size:11px;letter-spacing:.26em;color:var(--muted);font-family:'Noto Sans SC',sans-serif;padding-top:3px}
+.switch{display:flex;padding:3px;border-radius:999px;background:rgba(23,20,18,.055);border:1px solid var(--line)}
+.switch button{
+  border:0;background:transparent;padding:7px 17px;border-radius:999px;cursor:pointer;
+  font:500 13px/1 'Noto Sans SC',sans-serif;color:var(--ink2);transition:all .18s
+}
+.switch button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.switch button:hover{color:var(--ink)}
+
+/* ---------- 主体 ---------- */
+main{
+  flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 352px;
+  gap:22px;padding:18px 26px 24px;
+}
+.stage{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.board-wrap{flex:1;min-height:0;display:grid;place-items:center}
+.board-shell{position:relative;line-height:0}
+canvas{
+  display:block;border-radius:16px;cursor:pointer;touch-action:manipulation;
+  box-shadow:0 22px 50px rgba(62,40,18,.20), 0 2px 0 rgba(255,255,255,.55) inset, 0 0 0 1px rgba(92,62,32,.28);
+}
+.statusbar{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:0 4px;font-size:13px;color:var(--ink2)
+}
+.status-left{display:flex;align-items:center;gap:9px}
+.dot{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
+.dot.black{background:radial-gradient(circle at 32% 30%,#6c6c6c,#1a1a1a 58%,#050505);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.dot.white{background:radial-gradient(circle at 32% 30%,#fff,#f2ece0 62%,#cdc4b2);border:1px solid rgba(90,75,55,.32)}
+.dot.none{background:rgba(23,20,18,.16)}
+#turnText{font-weight:500;letter-spacing:.02em}
+.status-right{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:12px;letter-spacing:.04em}
+.net{display:inline-flex;align-items:center;gap:6px}
+.net::before{content:'';width:6px;height:6px;border-radius:50%;background:rgba(23,20,18,.25)}
+.net.ok{color:#2f7a52}
+.net.ok::before{background:#2f9e62;box-shadow:0 0 0 3px rgba(47,158,98,.14)}
+.net.warn{color:#b0742e}
+.net.warn::before{background:#d08a2e}
+
+/* ---------- 侧栏 ---------- */
+.panel{
+  display:flex;flex-direction:column;gap:13px;min-height:0;overflow-y:auto;
+  padding-right:3px;scrollbar-width:thin;
+}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:17px 18px;box-shadow:0 1px 0 rgba(255,255,255,.85) inset, 0 8px 24px rgba(70,45,20,.055);
+  flex:0 0 auto;
+}
+.card-title{
+  margin:0 0 13px;font-family:'Noto Serif SC',serif;font-size:16px;font-weight:700;letter-spacing:.08em;
+  display:flex;align-items:center;gap:8px
+}
+.card-title::before{content:'';width:3px;height:14px;border-radius:2px;background:var(--red)}
+.field{display:block;margin-bottom:10px}
+.field span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;letter-spacing:.04em}
+input[type=text],input[type=password]{
+  width:100%;border:1px solid rgba(23,20,18,.14);border-radius:10px;background:#fff;
+  padding:10px 12px;font:400 14px/1.2 'Noto Sans SC',sans-serif;color:var(--ink);outline:none;
+  transition:border-color .16s, box-shadow .16s
+}
+input[type=text]:focus,input[type=password]:focus{border-color:rgba(176,58,46,.45);box-shadow:0 0 0 3px var(--red-soft)}
+input::placeholder{color:#b9aea4}
+.code-input{
+  text-transform:uppercase;letter-spacing:.22em;font-family:'Noto Serif SC',serif!important;
+  font-size:16px!important;text-align:center;font-weight:700
+}
+.btn{
+  border:1px solid rgba(23,20,18,.16);background:#fff;color:var(--ink);border-radius:10px;
+  padding:10px 14px;cursor:pointer;font:500 14px/1.15 'Noto Sans SC',sans-serif;
+  transition:all .16s;white-space:nowrap
+}
+.btn:hover{border-color:rgba(23,20,18,.32);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:#1b1714;border-color:#1b1714;color:#fbf6ee}
+.btn.primary:hover{background:#302a25;border-color:#302a25}
+.btn.ghost{background:transparent;border-color:rgba(23,20,18,.12);color:var(--ink2)}
+.btn.danger{color:var(--red);border-color:rgba(176,58,46,.30)}
+.btn.danger:hover{background:var(--red-soft)}
+.btn.small{padding:8px 11px;font-size:13px;border-radius:9px}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.row-btns{display:flex;gap:8px;margin-top:4px}
+.divider{display:flex;align-items:center;gap:10px;margin:14px 0 12px;color:var(--muted);font-size:12px;letter-spacing:.06em}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--line)}
+.join-row{display:flex;gap:8px}
+.join-row .code-input{flex:1;min-width:0}
+.hint{margin:11px 0 0;font-size:12px;line-height:1.7;color:var(--muted)}
+
+/* 账号卡 */
+.acc-head{display:flex;align-items:center;gap:11px}
+.acc-avatar{
+  width:38px;height:38px;border-radius:12px;flex:0 0 auto;
+  background:linear-gradient(150deg,#2b2520,#171412);color:#f4e3c3;
+  display:grid;place-items:center;font-family:'Noto Serif SC',serif;font-size:17px;font-weight:700
+}
+.acc-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.acc-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc-sub{font-size:11px;color:var(--muted);letter-spacing:.04em}
+.rank-row{display:flex;align-items:center;gap:11px;margin-top:13px}
+.rank-badge{
+  padding:5px 10px;border-radius:8px;font:700 12px/1 'Noto Serif SC',serif;letter-spacing:.06em;
+  color:#fff;background:#6b7280;flex:0 0 auto
+}
+.rank-badge.g1{background:linear-gradient(140deg,#7b7b7b,#4a4a4a)}
+.rank-badge.g2{background:linear-gradient(140deg,#c08a46,#8a4f22)}
+.rank-badge.g3{background:linear-gradient(140deg,#c3c9cf,#8b9298)}
+.rank-badge.g4{background:linear-gradient(140deg,#e0b23c,#b98526)}
+.rank-badge.g5{background:linear-gradient(140deg,#5fb0a8,#2f7a6a)}
+.rank-badge.g6{background:linear-gradient(140deg,#5aa6d8,#2f6fa8)}
+.rank-badge.g7{background:linear-gradient(140deg,#8a63c2,#5b4187)}
+.rank-badge.g8{background:linear-gradient(140deg,#d24b3a,#8e2a1e);box-shadow:0 0 0 3px rgba(176,58,46,.12)}
+.rank-bar-wrap{flex:1;min-width:0}
+.rank-bar{height:5px;border-radius:99px;background:rgba(23,20,18,.09);overflow:hidden}
+.rank-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#c79a52,#b03a2e);transition:width .45s ease}
+.rank-meta{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:11px;color:var(--muted)}
+.record{font-size:11px;color:var(--muted);margin-top:9px;letter-spacing:.03em}
+.login-form{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+
+/* 段位小标 */
+.tier{
+  font-style:normal;font-size:10px;line-height:1;padding:3px 6px;border-radius:5px;
+  color:#fff;background:#6b7280;letter-spacing:.04em;flex:0 0 auto
+}
+.tier.g1{background:#4a4a4a}
+.tier.g2{background:#8a4f22}
+.tier.g3{background:#8b9298}
+.tier.g4{background:#b98526}
+.tier.g5{background:#2f7a6a}
+.tier.g6{background:#2f6fa8}
+.tier.g7{background:#5b4187}
+.tier.g8{background:#8e2a1e}
+.tier.none{background:rgba(23,20,18,.12);color:var(--muted)}
+
+/* 排位开关 */
+.mode-row{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+.mode-label{font-size:12px;color:var(--muted);letter-spacing:.06em;flex:0 0 auto}
+.seg{display:flex;padding:3px;border-radius:9px;background:rgba(23,20,18,.05);border:1px solid var(--line);flex:1}
+.seg button{
+  flex:1;border:0;background:transparent;padding:7px 0;border-radius:7px;cursor:pointer;
+  font:500 13px/1 'Noto Sans SC',sans-serif;color:var(--ink2);transition:all .16s
+}
+.seg button.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.07);color:var(--ink)}
+
+/* 房间卡 */
+.room-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:13px;border-bottom:1px dashed var(--line)}
+.room-head .label{display:block;font-size:11px;letter-spacing:.14em;color:var(--muted);margin-bottom:5px}
+.room-code{
+  font-family:'Noto Serif SC',serif;font-size:26px;font-weight:700;letter-spacing:.20em;
+  color:var(--ink);line-height:1
+}
+.rank-tag{font-size:10px;padding:2px 7px;border-radius:5px;background:var(--red);color:#fff;letter-spacing:.08em;margin-left:8px;vertical-align:3px}
+.players{display:flex;flex-direction:column;gap:8px;padding:13px 0}
+.player{
+  display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;
+  background:rgba(23,20,18,.03);border:1px solid transparent;transition:all .2s
+}
+.player.active{background:#fff;border-color:rgba(176,58,46,.22);box-shadow:0 4px 14px rgba(70,45,20,.07)}
+.player .stone{width:21px;height:21px;border-radius:50%;flex:0 0 auto}
+.player .stone.black{background:radial-gradient(circle at 32% 30%,#6c6c6c,#1a1a1a 58%,#050505);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.player .stone.white{background:radial-gradient(circle at 32% 30%,#fff,#f2ece0 62%,#cdc4b2);border:1px solid rgba(90,75,55,.32)}
+.pinfo{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.prow{display:flex;align-items:center;gap:6px;min-width:0}
+.pname{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prole{font-size:11px;color:var(--muted);letter-spacing:.06em}
+.pstate{font-size:11px;color:var(--red);letter-spacing:.08em;opacity:0;transition:opacity .2s}
+.player.active .pstate{opacity:1}
+.you{font-size:10px;padding:2px 6px;border-radius:5px;background:var(--red-soft);color:var(--red);letter-spacing:.1em}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* 聊天与表情 */
+.chat-card{flex:1 1 auto;display:flex;flex-direction:column;min-height:216px;padding-bottom:12px}
+.chat-list{
+  flex:1;min-height:70px;max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;
+  font-size:12.5px;line-height:1.6;padding-right:2px;scrollbar-width:thin
+}
+.chat-item{word-break:break-word}
+.chat-item b{color:var(--ink2);font-weight:500;margin-right:2px}
+.chat-item.peer b{color:#4a6b8a}
+.chat-item.me b{color:var(--red)}
+.chat-item.sys{color:var(--muted);font-size:11.5px;text-align:center;letter-spacing:.04em;padding:2px 0}
+.chat-input{display:flex;gap:7px;margin-top:10px}
+.chat-input input{padding:8px 11px;font-size:13px}
+.empty-chat{color:var(--muted);font-size:12px;text-align:center;padding:10px 0}
+.emote-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.emote-btn{
+  border:0;padding:0;background:transparent;cursor:pointer;border-radius:50%;overflow:hidden;
+  aspect-ratio:1;transition:transform .15s;box-shadow:0 0 0 1px rgba(23,20,18,.08)
+}
+.emote-btn img{width:100%;height:100%;display:block}
+.emote-btn:hover{transform:translateY(-2px) scale(1.05)}
+.emote-btn:active{transform:scale(.96)}
+
+/* 表情气泡 */
+.emote-bubble{
+  position:absolute;right:14px;bottom:14px;display:none;align-items:center;gap:8px;
+  padding:5px 13px 5px 5px;background:rgba(255,252,246,.95);border-radius:999px;
+  box-shadow:0 12px 28px rgba(30,18,8,.24);z-index:12;pointer-events:none;
+  border:1px solid rgba(255,255,255,.7)
+}
+.emote-bubble.on{display:flex;animation:pop .22s cubic-bezier(.2,.9,.3,1.3)}
+.emote-bubble img{width:50px;height:50px;border-radius:50%;display:block}
+.emote-bubble span{font-size:12px;color:var(--ink2);letter-spacing:.04em;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 结果遮罩 */
+.overlay{
+  position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;
+  background:rgba(24,19,15,.52);backdrop-filter:blur(3px)
+}
+.result-card{
+  background:linear-gradient(180deg,#fffdf8,#f6efe3);border-radius:18px;padding:26px 34px 24px;
+  text-align:center;border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 26px 64px rgba(0,0,0,.38);animation:pop .28s cubic-bezier(.2,.9,.3,1.2)
+}
+@keyframes pop{from{transform:scale(.94)}to{transform:scale(1)}}
+.result-eyebrow{font-size:11px;letter-spacing:.30em;color:var(--muted);margin-bottom:9px}
+.result-title{font-family:'Noto Serif SC',serif;font-size:32px;font-weight:700;letter-spacing:.10em;line-height:1.2}
+.result-sub{margin-top:9px;font-size:12.5px;color:var(--muted);letter-spacing:.06em}
+.result-rank{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:14px;font-size:13px}
+.result-rank .delta{font-weight:700;letter-spacing:.02em;color:#2f7a52}
+.result-rank .delta.neg{color:var(--red)}
+.result-rank .after{color:var(--ink2);font-size:12px}
+.result-actions{display:flex;gap:9px;justify-content:center;margin-top:20px}
+
+/* 弹窗 & 提示 */
+.modal{position:fixed;inset:0;z-index:70;background:rgba(20,16,13,.46);display:grid;place-items:center}
+.modal-card{width:min(350px,86vw);background:var(--card);border-radius:16px;padding:22px 22px 18px;box-shadow:0 26px 60px rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.7)}
+.modal-title{font-family:'Noto Serif SC',serif;font-size:17px;font-weight:700;letter-spacing:.06em}
+.modal-desc{margin-top:9px;font-size:12.5px;line-height:1.7;color:var(--muted)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.toast{
+  position:fixed;left:50%;bottom:36px;transform:translate(-50%,12px);z-index:80;
+  background:rgba(23,20,18,.93);color:#fbf6ee;padding:10px 18px;border-radius:999px;
+  font-size:13px;letter-spacing:.03em;opacity:0;pointer-events:none;transition:all .26s;
+  max-width:82vw;text-align:center
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 980px){
+  body{height:auto;overflow:auto}
+  main{grid-template-columns:1fr;padding:14px;gap:16px}
+  .topbar{padding:11px 15px}
+  .brand b{font-size:17px;letter-spacing:.14em}
+  .brand .sub{display:none}
+  .board-wrap{min-height:min(86vw,58vh)}
+  .panel{overflow:visible;padding-right:0}
+  .chat-card{min-height:250px}
+}
+@media (max-width: 380px){
+  .switch button{padding:7px 12px;font-size:12.5px}
+  .result-card{padding:22px 24px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="mark"></span><b>五子棋</b><span class="sub">双人联机</span></div>
+  <div class="switch" role="tablist">
+    <button id="modeOnline" class="on" type="button">联网对战</button>
+    <button id="modeLocal" type="button">本机双人</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="board-wrap" id="boardWrap">
+      <div class="board-shell">
+        <canvas id="board"></canvas>
+        <div class="emote-bubble" id="emoteBubble">
+          <img id="emoteImg" alt="">
+          <span id="emoteWho"></span>
+        </div>
+        <div class="overlay hidden" id="overlay">
+          <div class="result-card">
+            <div class="result-eyebrow">对局结束</div>
+            <div class="result-title" id="resultTitle">黑棋胜</div>
+            <div class="result-sub" id="resultSub"></div>
+            <div class="result-rank hidden" id="resultRank">
+              <span class="delta" id="rankDelta">+10</span>
+              <span class="after" id="rankAfter"></span>
+            </div>
+            <div class="result-actions">
+              <button class="btn primary" id="againBtn" type="button">再来一局</button>
+              <button class="btn ghost" id="closeOverlay" type="button">查看棋盘</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <div class="status-left">
+        <span class="dot none" id="turnDot"></span>
+        <span id="turnText">等待开始</span>
+      </div>
+      <div class="status-right">
+        <span id="roundText"></span>
+        <span class="net" id="netText">未进入房间</span>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <!-- 账号 -->
+    <section class="card" id="accountCard">
+      <div class="acc-head">
+        <div class="acc-avatar" id="accAvatar">?</div>
+        <div class="acc-info">
+          <span class="acc-name" id="accName">未登录</span>
+          <span class="acc-sub" id="accSub">登录后记录段位与战绩</span>
+        </div>
+        <button class="btn small ghost" id="accAction" type="button">登录</button>
+      </div>
+
+      <div class="rank-row" id="rankRow">
+        <div class="rank-badge" id="rankBadge">黑铁</div>
+        <div class="rank-bar-wrap">
+          <div class="rank-bar"><i id="rankBarFill"></i></div>
+          <div class="rank-meta"><span id="rankPoints">0 分</span><span id="rankNext">距 青铜 100</span></div>
+        </div>
+      </div>
+      <div class="record" id="recordRow">胜 0 · 负 0 · 连胜 0</div>
+
+      <div class="login-form hidden" id="loginForm">
+        <label class="field"><span>昵称</span>
+          <input type="text" id="loginName" maxlength="10" placeholder="2–10 个字符" autocomplete="off">
+        </label>
+        <label class="field"><span>密码</span>
+          <input type="password" id="loginPw" maxlength="16" placeholder="至少 4 位" autocomplete="off">
+        </label>
+        <div class="row-btns">
+          <button class="btn primary small" id="doLogin" type="button">登录</button>
+          <button class="btn small" id="doRegister" type="button">注册</button>
+          <button class="btn small ghost" id="doQQ" type="button">QQ 登录</button>
+        </div>
+        <p class="hint">账号、段位同步到云端：换手机或换浏览器，用同一昵称登录即可接着打；云端连不上时自动先记在本机。</p>
+      </div>
+    </section>
+
+    <!-- 开始对局 -->
+    <section class="card" id="setupCard">
+      <h2 class="card-title">开始对局</h2>
+      <div class="mode-row">
+        <span class="mode-label">对局模式</span>
+        <div class="seg" id="rankSeg">
+          <button class="on" data-v="0" type="button">休闲</button>
+          <button data-v="1" type="button">排位</button>
+        </div>
+      </div>
+      <label class="field" id="nameField"><span>你的昵称</span>
+        <input type="text" id="nameInput" maxlength="10" placeholder="给自己起个名字" autocomplete="off">
+      </label>
+      <button class="btn primary wide" id="createBtn" type="button">创建房间</button>
+      <div class="divider"><span>或加入好友的房间</span></div>
+      <div class="join-row">
+        <input type="text" class="code-input" id="codeInput" maxlength="8" placeholder="房间号" autocomplete="off" spellcheck="false">
+        <button class="btn" id="joinBtn" type="button">加入</button>
+      </div>
+      <p class="hint" id="setupHint">排位赛胜 +10 分、负或认输 -5 分，段位从黑铁一路升到王者，王者以上继续累积积分。休闲赛不影响段位。</p>
+    </section>
+
+    <!-- 本机双人 -->
+    <section class="card hidden" id="localCard">
+      <h2 class="card-title">本机双人</h2>
+      <p class="hint" style="margin-top:0">两人共用这一台设备，轮流落子，适合面对面下棋。</p>
+      <div class="actions" style="margin-top:14px">
+        <button class="btn small" id="lUndo" type="button">悔棋</button>
+        <button class="btn small" id="lResign" type="button">认输</button>
+        <button class="btn small primary" id="lReset" type="button" style="grid-column:1/-1">重新开始</button>
+      </div>
+    </section>
+
+    <!-- 房间中 -->
+    <section class="card hidden" id="roomCard">
+      <div class="room-head">
+        <div>
+          <span class="label">房间号</span>
+          <div class="room-code"><span id="roomCode">—</span><span class="rank-tag hidden" id="rankTag">排位</span></div>
+        </div>
+        <button class="btn small ghost" id="copyBtn" type="button">复制</button>
+      </div>
+      <div class="players">
+        <div class="player" id="pBlack">
+          <span class="stone black"></span>
+          <div class="pinfo">
+            <div class="prow"><span class="pname">—</span><em class="tier none" id="tierB">—</em></div>
+            <span class="prole">黑棋 · 先手</span>
+          </div>
+          <span class="you hidden">你</span>
+          <span class="pstate">落子中</span>
+        </div>
+        <div class="player" id="pWhite">
+          <span class="stone white"></span>
+          <div class="pinfo">
+            <div class="prow"><span class="pname">—</span><em class="tier none" id="tierW">—</em></div>
+            <span class="prole">白棋 · 后手</span>
+          </div>
+          <span class="you hidden">你</span>
+          <span class="pstate">落子中</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn small" id="undoBtn" type="button">悔棋</button>
+        <button class="btn small" id="resignBtn" type="button">认输</button>
+        <button class="btn small primary" id="rematchBtn" type="button">再来一局</button>
+        <button class="btn small ghost" id="leaveBtn" type="button">离开</button>
+      </div>
+    </section>
+
+    <!-- 聊天 + 表情 -->
+    <section class="card chat-card hidden" id="chatCard">
+      <div class="chat-list" id="chatList">
+        <div class="empty-chat">对局中可以在这里聊两句</div>
+      </div>
+      <div class="chat-input">
+        <input type="text" id="chatInput" maxlength="40" placeholder="说点什么…" autocomplete="off">
+        <button class="btn small" id="chatSend" type="button">发送</button>
+      </div>
+      <div class="emote-grid" id="emoteGrid"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">规则</h2>
+      <p class="hint" style="margin-top:0">15×15 棋盘，黑棋先行。横、竖、斜任意方向连成五子（含五子以上）即获胜；棋盘落满为和棋。无禁手。</p>
+    </section>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ===================== 常量 ===================== */
+var N = 15, CELLS = N * N, TAU = Math.PI * 2;
+var RELAY_BASE = 'https://ntfy.sh';
+var TOPIC_PREFIX = 'dbao-gmk-v1-';
+var CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+var ACC_KEY = 'gmk_acc_v1', CUR_KEY = 'gmk_cur_v1';
+
+var EMOTES = [
+  { name: '得意', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/HbtjbYR6Iong3ZxoFsUctVzGnBc' },
+  { name: '大笑', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/W9S5bbTr0oiWbexCXLOcpF5hnmb' },
+  { name: '生气', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Sl1ObEZ7SoavGSxIUtKcwZKunSc' },
+  { name: '哭泣', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/C7Mzb5zMCoVG0VxoxzIcPheWn4b' },
+  { name: '挑衅', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/PvaQb326oo6UW0xTkA7cGJBGn3g' },
+  { name: '点赞', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Yma4bcq1SoxgMsxxLGTcWUCcnhd' },
+  { name: '惊讶', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/JI08bYMn9oKIYpxjG7JcvzHsnmf' },
+  { name: '认输', url: 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Wxz6brMQnogZtJxnW8WcsNMsnIc' }
+];
+
+/* 段位表：黑铁 → 王者；王者以上不再升段，继续累积积分 */
+var TIERS = [
+  ['黑铁', 0], ['青铜', 100], ['白银', 200], ['黄金', 300],
+  ['铂金', 400], ['钻石', 500], ['大师', 600], ['王者', 800]
+];
+/* 排位计分：胜 +10，负（含认输）-5，和棋不计分 */
+var WIN_PTS = 10, LOSE_PTS = 5;
+
+var CLIENT_ID = (function(){
+  var v = null;
+  try{ v = sessionStorage.getItem('gmk_cid'); }catch(e){}
+  if(!v){
+    v = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+    try{ sessionStorage.setItem('gmk_cid', v); }catch(e){}
+  }
+  return v;
+})();
+
+function $(s, root){ return (root || document).querySelector(s); }
+
+/* ===================== 应用状态 ===================== */
+var app = {
+  mode: 'online',
+  role: null,
+  code: null,
+  myColor: 0,
+  hostColor: 1,
+  guestColor: 2,
+  hostName: '',
+  guestName: '',
+  name: '',
+  accepted: false,
+  overlayDismissed: false,
+  ranked: false,
+  rankApplied: false,
+  rankInfo: null,
+  hostRating: null,
+  guestRating: null,
+  loginOpen: false
+};
+
+var ACC = { list: {}, cur: null };
+
+var G = {
+  board: new Int8Array(CELLS),
+  moves: [],
+  turn: 1,
+  status: 'playing',
+  winner: 0,
+  winLine: null,
+  lastIdx: -1,
+  count: 0,
+  round: 1,
+  seq: 0
+};
+
+var GUEST = { client: null, name: '', last: 0 };
+var peerLast = 0;
+
+/* ===================== 账号（云端同步） ===================== */
+var CLOUD = {
+  url: 'https://dwemmtbksgtyitedowcw.supabase.co/rest/v1',
+  key: 'sb_publishable_ROdc9Bs3S5l2FX2PopOe3A_Teap6l2L',
+  on: true,
+  warned: false
+};
+
+function sbOnce(path, opt){
+  var headers = {
+    'apikey': CLOUD.key,
+    'Authorization': 'Bearer ' + CLOUD.key,
+    'Content-Type': 'application/json'
+  };
+  if(opt.prefer) headers['Prefer'] = opt.prefer;
+  var ctrl = null, timer = null;
+  if(typeof AbortController === 'function'){
+    ctrl = new AbortController();
+    timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 15000);
+  }
+  return fetch(CLOUD.url + path, {
+    method: opt.method || 'GET',
+    headers: headers,
+    body: opt.body === undefined ? undefined : JSON.stringify(opt.body),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function(r){
+    if(timer) clearTimeout(timer);
+    if(!r.ok) throw new Error('cloud-' + r.status);
+    if(r.status === 204) return null;
+    return r.json();
+  }, function(e){
+    if(timer) clearTimeout(timer);
+    throw e;
+  });
+}
+
+/* 免费实例冷启动会慢，失败重试一次 */
+function sbFetch(path, opt){
+  function attempt(left){
+    return sbOnce(path, opt || {}).catch(function(e){
+      var msg = String((e && e.message) || '');
+      if(left > 0 && !/^cloud-4/.test(msg)){
+        return new Promise(function(res){ setTimeout(res, 800); }).then(function(){ return attempt(left - 1); });
+      }
+      throw e;
+    });
+  }
+  return attempt(1);
+}
+
+function cloudOff(e){
+  CLOUD.on = false;
+  if(!CLOUD.warned){
+    CLOUD.warned = true;
+    toast('云端暂时连不上，先记在本机');
+  }
+  return Promise.reject(e);
+}
+/* 服务端函数（Supabase RPC）：密码校验与算分都在服务端执行，浏览器只有读权限 */
+function rpc(fn, body){
+  return sbFetch('/rpc/' + fn, { method: 'POST', body: body || {} });
+}
+
+function accFrom(r){
+  var a = curAcc() || {};
+  return {
+    pw: a.pw, token: a.token,
+    rating: r.rating || 0, wins: r.wins || 0, losses: r.losses || 0,
+    streak: r.streak || 0, best: r.best || 0,
+    created: a.created || Date.now(), history: a.history || [], cloud: true
+  };
+}
+
+function applyServerAcc(r, token){
+  var a = curAcc();
+  if(!a || !r) return;
+  a.rating = r.rating || 0; a.wins = r.wins || 0; a.losses = r.losses || 0;
+  a.streak = r.streak || 0; a.best = r.best || 0;
+  if(token) a.token = token;
+  a.dirty = 0;
+  saveAcc();
+}
+
+function cloudGet(name){
+  return sbFetch('/gmk_accounts?select=name,rating,wins,losses,streak,best&name=eq.' + encodeURIComponent(name)).then(function(rows){
+    return rows && rows[0] ? rows[0] : null;
+  });
+}
+
+/* 旧本机存档是 32 位哈希，云端统一用 加盐 SHA-256 */
+function hashPwOld(s){
+  var h = 2166136261;
+  for(var i = 0; i < s.length; i++){
+    h ^= s.charCodeAt(i);
+    h = (h * 16777619) >>> 0;
+  }
+  return 'h' + h.toString(16);
+}
+
+function hashPw(name, s){
+  var src = name + '::gmk::' + s;
+  if(window.crypto && crypto.subtle && crypto.subtle.digest){
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(src)).then(function(buf){
+      var arr = new Uint8Array(buf), out = '';
+      for(var i = 0; i < arr.length; i++) out += (arr[i] < 16 ? '0' : '') + arr[i].toString(16);
+      return 's' + out;
+    });
+  }
+  return Promise.resolve(hashPwOld(src));
+}
+
+function checkPw(name, pw, stored){
+  if(stored && stored.charAt(0) === 's'){
+    return hashPw(name, pw).then(function(h){ return h === stored; });
+  }
+  return Promise.resolve(stored === hashPwOld(pw));
+}
+
+function loadAcc(){
+  try{
+    ACC.list = JSON.parse(localStorage.getItem(ACC_KEY) || '{}') || {};
+    ACC.cur = localStorage.getItem(CUR_KEY) || null;
+  }catch(e){ ACC.list = {}; ACC.cur = null; }
+  if(ACC.cur && !ACC.list[ACC.cur]) ACC.cur = null;
+}
+
+function saveAcc(){
+  try{
+    var fresh = {};
+    try{ fresh = JSON.parse(localStorage.getItem(ACC_KEY) || '{}') || {}; }catch(e){}
+    if(ACC.cur && ACC.list[ACC.cur]) fresh[ACC.cur] = ACC.list[ACC.cur];
+    localStorage.setItem(ACC_KEY, JSON.stringify(fresh));
+    if(ACC.cur) localStorage.setItem(CUR_KEY, ACC.cur);
+    else localStorage.removeItem(CUR_KEY);
+  }catch(e){}
+}
+
+function curAcc(){ return ACC.cur ? ACC.list[ACC.cur] : null; }
+
+function myRating(){
+  var a = curAcc();
+  return a ? (a.rating || 0) : null;
+}
+
+/* ===================== 段位 ===================== */
+function tierIndex(points){
+  var i = 0;
+  for(var k = 0; k < TIERS.length; k++){
+    if(points >= TIERS[k][1]) i = k;
+  }
+  return i;
+}
+
+function tierInfo(points){
+  points = Math.max(0, Math.round(points || 0));
+  var i = tierIndex(points);
+  var min = TIERS[i][1];
+  var next = i < TIERS.length - 1 ? TIERS[i + 1] : null;
+  var group = i + 1;
+  var name = TIERS[i][0];
+  return {
+    name: name,
+    min: min,
+    nextName: next ? next[0] : '已到顶',
+    nextMin: next ? next[1] : min,
+    pct: next ? Math.min(100, Math.max(0, (points - min) / (next[1] - min) * 100)) : 100,
+    group: group,
+    points: points
+  };
+}
+
+function tierLabel(points){
+  if(points === null || points === undefined) return '—';
+  return tierInfo(points).name;
+}
+
+function tierClass(points){
+  if(points === null || points === undefined) return 'tier none';
+  return 'tier g' + tierInfo(points).group;
+}
+
+/* ===================== 画布 ===================== */
+var canvas = $('#board');
+var ctx = canvas.getContext('2d');
+var S = 600, pad = 38, cell = 38, sr = 17, dpr = 1;
+var grains = [];
+var hoverIdx = -1;
+var animIdx = -1, animT0 = 0, animRAF = 0;
+
+function layoutCanvas(){
+  var wrap = $('#boardWrap');
+  var w = wrap.clientWidth || 600;
+  var h = wrap.clientHeight || 600;
+  var size = Math.min(w, h, 780);
+  S = Math.max(270, Math.floor(size));
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  canvas.style.width = S + 'px';
+  canvas.style.height = S + 'px';
+  canvas.width = Math.round(S * dpr);
+  canvas.height = Math.round(S * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pad = Math.round(S * 0.058);
+  cell = (S - pad * 2) / (N - 1);
+  sr = cell * 0.455;
+  buildGrains();
+}
+
+function buildGrains(){
+  grains = [];
+  for(var i = 0; i < 30; i++){
+    var y = Math.random() * S;
+    grains.push({
+      x1: Math.random() * S * 0.35,
+      y1: y,
+      x2: S - Math.random() * S * 0.35,
+      y2: y + (Math.random() - 0.5) * S * 0.06,
+      a: 0.018 + Math.random() * 0.045,
+      w: 0.6 + Math.random() * 1.8
+    });
+  }
+}
+
+function drawBoardBase(){
+  var g = ctx.createLinearGradient(0, 0, S, S);
+  g.addColorStop(0, '#f1ddb8');
+  g.addColorStop(0.45, '#e4ca9f');
+  g.addColorStop(1, '#d3b586');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+
+  for(var i = 0; i < grains.length; i++){
+    var gr = grains[i];
+    ctx.strokeStyle = 'rgba(122,82,42,' + gr.a + ')';
+    ctx.lineWidth = gr.w;
+    ctx.beginPath();
+    ctx.moveTo(gr.x1, gr.y1);
+    ctx.lineTo(gr.x2, gr.y2);
+    ctx.stroke();
+  }
+
+  var v = ctx.createRadialGradient(S / 2, S * 0.42, S * 0.18, S / 2, S / 2, S * 0.82);
+  v.addColorStop(0, 'rgba(255,246,228,.22)');
+  v.addColorStop(1, 'rgba(92,58,24,.16)');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, S, S);
+
+  ctx.strokeStyle = 'rgba(255,255,255,.55)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(1.5, 1.5, S - 3, S - 3);
+}
+
+function drawGrid(){
+  var span = cell * (N - 1);
+  ctx.strokeStyle = 'rgba(78,52,28,.52)';
+  ctx.lineWidth = Math.max(1, S * 0.0017);
+  ctx.beginPath();
+  for(var i = 0; i < N; i++){
+    var v = pad + i * cell;
+    ctx.moveTo(pad, v); ctx.lineTo(pad + span, v);
+    ctx.moveTo(v, pad); ctx.lineTo(v, pad + span);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(62,38,18,.72)';
+  ctx.lineWidth = Math.max(1.3, S * 0.0034);
+  ctx.strokeRect(pad, pad, span, span);
+
+  var stars = [[3,3],[11,3],[3,11],[11,11],[7,7]];
+  ctx.fillStyle = 'rgba(58,36,16,.82)';
+  for(var k = 0; k < stars.length; k++){
+    ctx.beginPath();
+    ctx.arc(pad + stars[k][0] * cell, pad + stars[k][1] * cell, Math.max(2, cell * 0.085), 0, TAU);
+    ctx.fill();
+  }
+}
+
+function drawStone(cx, cy, r, color){
+  var sh = ctx.createRadialGradient(cx + r * 0.12, cy + r * 0.2, r * 0.15, cx + r * 0.12, cy + r * 0.2, r * 1.3);
+  sh.addColorStop(0, 'rgba(48,30,12,.30)');
+  sh.addColorStop(1, 'rgba(48,30,12,0)');
+  ctx.fillStyle = sh;
+  ctx.beginPath(); ctx.arc(cx + r * 0.12, cy + r * 0.2, r * 1.3, 0, TAU); ctx.fill();
+
+  var g = ctx.createRadialGradient(cx - r * 0.34, cy - r * 0.38, r * 0.12, cx, cy, r * 1.08);
+  if(color === 1){
+    g.addColorStop(0, '#757575');
+    g.addColorStop(0.24, '#313131');
+    g.addColorStop(0.62, '#141414');
+    g.addColorStop(1, '#030303');
+  }else{
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.45, '#f7f2e7');
+    g.addColorStop(0.82, '#e2d9c8');
+    g.addColorStop(1, '#c6bba6');
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU);
+  ctx.fillStyle = g; ctx.fill();
+
+  ctx.lineWidth = Math.max(1, r * 0.055);
+  ctx.strokeStyle = color === 1 ? 'rgba(0,0,0,.5)' : 'rgba(126,110,88,.45)';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.33, cy - r * 0.37, r * 0.29, r * 0.17, -0.72, 0, TAU);
+  ctx.fillStyle = color === 1 ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.92)';
+  ctx.fill();
+}
+
+function drawStones(){
+  var now = performance.now();
+  for(var i = 0; i < CELLS; i++){
+    var c = G.board[i];
+    if(!c) continue;
+    var px = pad + (i % N) * cell;
+    var py = pad + Math.floor(i / N) * cell;
+    var r = sr;
+    if(i === animIdx){
+      var k = Math.min(1, (now - animT0) / 230);
+      var e = 1 - Math.pow(1 - k, 3);
+      r = sr * (0.58 + 0.42 * e);
+      ctx.globalAlpha = 0.5 + 0.5 * e;
+      drawStone(px, py, r, c);
+      ctx.globalAlpha = 1;
+    }else{
+      drawStone(px, py, r, c);
+    }
+  }
+}
+
+function drawMarks(){
+  if(G.winLine && G.winLine.length >= 2){
+    var a = G.winLine[0], b = G.winLine[G.winLine.length - 1];
+    var ax = pad + (a % N) * cell, ay = pad + Math.floor(a / N) * cell;
+    var bx = pad + (b % N) * cell, by = pad + Math.floor(b / N) * cell;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(176,58,46,.88)';
+    ctx.lineWidth = Math.max(3, cell * 0.13);
+    ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(176,58,46,.6)';
+    ctx.shadowBlur = cell * 0.55;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.restore();
+  }
+
+  if(G.lastIdx >= 0 && G.status !== 'over'){
+    var lx = pad + (G.lastIdx % N) * cell, ly = pad + Math.floor(G.lastIdx / N) * cell;
+    ctx.beginPath();
+    ctx.arc(lx, ly, Math.max(2.4, cell * 0.115), 0, TAU);
+    ctx.fillStyle = '#c0392b';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  if(hoverIdx >= 0 && !G.board[hoverIdx] && canPlay()){
+    var hx = pad + (hoverIdx % N) * cell, hy = pad + Math.floor(hoverIdx / N) * cell;
+    ctx.save();
+    ctx.globalAlpha = 0.26;
+    drawStone(hx, hy, sr * 0.95, G.turn);
+    ctx.restore();
+  }
+}
+
+function paint(){
+  if(!S) return;
+  ctx.save();
+  ctx.clearRect(0, 0, S, S);
+  drawBoardBase();
+  drawGrid();
+  drawStones();
+  drawMarks();
+  ctx.restore();
+}
+
+function startAnim(){
+  cancelAnimationFrame(animRAF);
+  var step = function(){
+    paint();
+    if(performance.now() - animT0 < 240){
+      animRAF = requestAnimationFrame(step);
+    }else{
+      animIdx = -1;
+      animRAF = 0;
+      paint();
+    }
+  };
+  animRAF = requestAnimationFrame(step);
+}
+
+/* ===================== 音效 ===================== */
+var actx = null;
+function sfx(kind){
+  try{
+    if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if(actx.state === 'suspended') actx.resume();
+    var now = actx.currentTime;
+    if(kind === 'place' || kind === 'win'){
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(340, now);
+      o.frequency.exponentialRampToValueAtTime(95, now + 0.09);
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.13);
+      o.connect(g); g.connect(actx.destination);
+      o.start(now); o.stop(now + 0.15);
+    }
+    if(kind === 'emote'){
+      var e1 = actx.createOscillator(), e2 = actx.createGain();
+      e1.type = 'sine';
+      e1.frequency.setValueAtTime(520, now);
+      e1.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+      e2.gain.setValueAtTime(0.05, now);
+      e2.gain.exponentialRampToValueAtTime(0.0006, now + 0.18);
+      e1.connect(e2); e2.connect(actx.destination);
+      e1.start(now); e1.stop(now + 0.2);
+    }
+    if(kind === 'win'){
+      [523, 659, 880].forEach(function(f, i){
+        var o2 = actx.createOscillator(), g2 = actx.createGain();
+        var t0 = now + 0.16 + i * 0.13;
+        o2.type = 'sine';
+        o2.frequency.setValueAtTime(f, t0);
+        g2.gain.setValueAtTime(0, t0);
+        g2.gain.linearRampToValueAtTime(0.09, t0 + 0.02);
+        g2.gain.exponentialRampToValueAtTime(0.0006, t0 + 0.36);
+        o2.connect(g2); g2.connect(actx.destination);
+        o2.start(t0); o2.stop(t0 + 0.4);
+      });
+    }
+  }catch(e){}
+}
+
+/* ===================== 棋局逻辑 ===================== */
+var DIRS = [[1,0],[0,1],[1,1],[1,-1]];
+
+function canPlay(){
+  if(G.status !== 'playing') return false;
+  if(app.mode === 'local') return true;
+  if(app.role === 'host') return G.turn === app.hostColor;
+  if(app.role === 'guest') return !!app.accepted && G.turn === app.guestColor;
+  return false;
+}
+
+function checkWinAt(i, c){
+  var x = i % N, y = Math.floor(i / N);
+  for(var d = 0; d < DIRS.length; d++){
+    var dx = DIRS[d][0], dy = DIRS[d][1];
+    var line = [i], back = [], s, nx, ny;
+    for(s = 1; s <= 5; s++){
+      nx = x + dx * s; ny = y + dy * s;
+      if(nx < 0 || nx >= N || ny < 0 || ny >= N || G.board[ny * N + nx] !== c) break;
+      line.push(ny * N + nx);
+    }
+    for(s = 1; s <= 5; s++){
+      nx = x - dx * s; ny = y - dy * s;
+      if(nx < 0 || nx >= N || ny < 0 || ny >= N || G.board[ny * N + nx] !== c) break;
+      back.unshift(ny * N + nx);
+    }
+    line = back.concat(line);
+    if(line.length >= 5) return line;
+  }
+  return null;
+}
+
+function encodeBoard(){
+  var s = '';
+  for(var i = 0; i < CELLS; i++) s += G.board[i];
+  return s;
+}
+
+function decodeBoard(str){
+  if(!str) return;
+  for(var i = 0; i < CELLS; i++){
+    var ch = str.charCodeAt(i);
+    G.board[i] = ch === 49 ? 1 : (ch === 50 ? 2 : 0);
+  }
+}
+
+function applyMove(i){
+  var c = G.turn;
+  G.board[i] = c;
+  G.moves.push({ i: i, c: c });
+  G.count = G.moves.length;
+  G.lastIdx = i;
+
+  var line = checkWinAt(i, c);
+  if(line){
+    G.status = 'over';
+    G.winner = c;
+    G.winLine = line;
+  }else if(G.count >= CELLS){
+    G.status = 'over';
+    G.winner = 0;
+  }else{
+    G.turn = 3 - c;
+  }
+
+  animIdx = i;
+  animT0 = performance.now();
+  startAnim();
+  sfx('place');
+  refresh();
+  if(G.status === 'over'){
+    showResult();
+    onGameOver();
+  }
+}
+
+function resetBoard(){
+  G.board.fill(0);
+  G.moves = [];
+  G.turn = 1;
+  G.status = 'playing';
+  G.winner = 0;
+  G.winLine = null;
+  G.lastIdx = -1;
+  G.count = 0;
+  app.overlayDismissed = false;
+  app.rankApplied = false;
+  app.rankInfo = null;
+  hideOverlay();
+  updateResultRank();
+}
+
+function undoOne(broadcast){
+  if(!G.moves.length){ toast('没有可悔的棋'); return false; }
+  var m = G.moves.pop();
+  G.board[m.i] = 0;
+  G.count = G.moves.length;
+  G.lastIdx = G.moves.length ? G.moves[G.moves.length - 1].i : -1;
+  G.status = 'playing';
+  G.winner = 0;
+  G.winLine = null;
+  G.turn = m.c;
+  app.overlayDismissed = false;
+  app.rankApplied = false;
+  app.rankInfo = null;
+  hideOverlay();
+  updateResultRank();
+  if(broadcast) sendState('all');
+  refresh();
+  return true;
+}
+
+function resignBy(c){
+  if(G.status !== 'playing') return;
+  G.status = 'over';
+  G.winner = 3 - c;
+  G.winLine = null;
+  addChat('系统', (c === 1 ? '黑棋' : '白棋') + ' 认输', 'sys');
+  refresh();
+  showResult();
+  onGameOver();
+  if(app.mode === 'online') sendState('all');
+}
+
+/* ===================== 排位结算 ===================== */
+function matchId(){
+  return String(app.code || 'X') + '-' + G.round + '-R';
+}
+
+function onGameOver(){
+  if(app.mode !== 'online' || app.role !== 'host' || !app.ranked) return;
+  if(app.rankApplied) return;
+  app.rankApplied = true;
+
+  var w = G.winner;
+  var mid = matchId();
+  if(w !== 0){
+    settleRank((w === app.hostColor) ? 'win' : 'loss', app.guestName, mid);
+  }else{
+    app.rankInfo = { delta: 0, after: myRating() };
+    updateResultRank();
+    renderAccount();
+    updatePlayers();
+  }
+
+  Net.send({ t: 'rank', f: CLIENT_ID, r: app.code, mid: mid, w: w, dh: 0, dg: 0 });
+  if(GUEST.client) sendState('all');
+}
+
+/* 双方各自提交同一局的结算请求，服务端配对成功后同时改分 */
+function settleRank(res, opp, mid, tries){
+  var a = curAcc();
+  var delta = res === 'win' ? WIN_PTS : -LOSE_PTS;
+  if(!a){
+    app.rankInfo = { delta: 0, after: null };
+    updateResultRank();
+    return Promise.resolve(null);
+  }
+  app.rankInfo = { delta: delta, after: a.rating || 0 };
+  updateResultRank();
+  if(!a.token){
+    app.rankInfo = { delta: 0, after: a.rating || 0 };
+    updateResultRank();
+    toast('未登录账号，本局不计分');
+    return Promise.resolve(null);
+  }
+  var n = (typeof tries === 'number') ? tries : 4;
+  return rpc('gmk_settle', { p_token: a.token, p_opp: opp, p_match: mid, p_res: res })
+    .then(function(r){
+      if(r && r.ok && r.done && r.acc){
+        applyServerAcc(r.acc);
+        app.rankInfo = { delta: delta, after: r.acc.rating };
+        if(app.role === 'host') app.hostRating = r.acc.rating;
+        updateResultRank(); renderAccount(); updatePlayers();
+        return app.rankInfo;
+      }
+      if(r && r.ok && r.wait && n > 0){
+        return new Promise(function(ok){ setTimeout(ok, 1600); })
+          .then(function(){ return settleRank(res, opp, mid, n - 1); });
+      }
+      if(r && r.ok && r.wait){ app.rankInfo = { delta: delta, after: a.rating || 0 }; updateResultRank(); return null; }
+      var err = (r && r.err) || 'net';
+      app.rankInfo = { delta: 0, after: a.rating || 0 };
+      updateResultRank();
+      toast(err === 'busy' ? '结算太频繁，稍后再试' : (err === 'auth' ? '登录已过期，请重新登录' : '本局结算失败'));
+      return null;
+    }, function(){
+      app.rankInfo = { delta: 0, after: a.rating || 0 };
+      updateResultRank();
+      toast('云端连不上，本局未结算');
+      return null;
+    });
+}
+
+/* ===================== 联机中继（Supabase 消息表 · HTTP 轮询） ===================== */
+var Net = {
+  room: '',
+  lastId: 0,
+  online: false,
+  closed: true,
+  timer: null,
+  fails: 0,
+  lastSend: 0,
+
+  open: function(code){
+    this.close();
+    this.room = String(code).toLowerCase();
+    this.lastId = 0;
+    this.fails = 0;
+    this.closed = false;
+    this.loop();
+  },
+
+  close: function(){
+    this.closed = true;
+    if(this.timer){ clearTimeout(this.timer); this.timer = null; }
+    this.online = false;
+  },
+
+  loop: function(){
+    var self = this;
+    if(this.closed) return;
+    this.poll().then(function(){
+      var was = self.online;
+      self.online = true;
+      self.fails = 0;
+      if(!was) onNetOpen();
+      updateNet();
+    }, function(){
+      self.fails += 1;
+      if(self.fails >= 4 && self.online){ self.online = false; updateNet(); }
+    }).then(function(){
+      if(self.closed) return;
+      self.timer = setTimeout(function(){ self.loop(); }, self.fails ? 1800 : 850);
+    });
+  },
+
+  poll: function(){
+    var self = this;
+    return rpc('gmk_poll', { p_room: this.room, p_after: this.lastId }).then(function(list){
+      if(!list || !list.length) return;
+      for(var i = 0; i < list.length; i++){
+        var m = list[i];
+        if(!m || typeof m.id !== 'number') continue;
+        if(m.id > self.lastId) self.lastId = m.id;
+        if(m.cid === CLIENT_ID) continue;
+        if(m.p) onWire(m.p);
+      }
+    });
+  },
+
+  send: function(obj){
+    if(!app.code) return Promise.resolve(false);
+    this.lastSend = Date.now();
+    return rpc('gmk_push', { p_room: this.room, p_cid: CLIENT_ID, p_payload: obj })
+      .then(function(){ return true; }, function(){ return false; });
+  }
+};
+
+function sendState(to){
+  if(app.mode !== 'online' || app.role !== 'host' || !app.code) return;
+  G.seq++;
+  Net.send({
+    t: 'state', v: 3, r: app.code, f: CLIENT_ID, to: to || 'all', seq: G.seq,
+    b: encodeBoard(),
+    tn: G.turn, st: G.status, w: G.winner,
+    wl: G.winLine || [], lm: G.lastIdx, mv: G.count, rd: G.round,
+    hc: app.hostColor, gc: app.guestColor,
+    hn: app.hostName, gn: app.guestName,
+    rk: app.ranked ? 1 : 0, rt: app.hostRating, gtr: app.guestRating
+  });
+}
+
+function onNetOpen(){
+  if(!app.code) return;
+  if(app.role === 'guest'){
+    Net.send({
+      t: 'join', f: CLIENT_ID, r: app.code, n: app.name,
+      lg: curAcc() ? 1 : 0, rt: myRating(), rk: app.ranked ? 1 : 0
+    });
+  }else if(app.role === 'host' && GUEST.client){
+    sendState(GUEST.client);
+  }
+  updateNet();
+}
+
+function onWire(raw){
+  var m;
+  if(typeof raw === 'string'){ try{ m = JSON.parse(raw); }catch(e){ return; } }
+  else m = raw;
+  if(!m || m.r !== app.code) return;
+  if(m.f === CLIENT_ID) return;
+
+  peerLast = Date.now();
+  if(app.role === 'host' && m.f === GUEST.client) GUEST.last = peerLast;
+  if(app.role === 'host') hostOnMsg(m);
+  else if(app.role === 'guest') guestOnMsg(m);
+  updateNet();
+}
+
+function handleJoin(m){
+  var now = Date.now();
+  if(GUEST.client && GUEST.client !== m.f && now - GUEST.last < 30000){
+    Net.send({ t: 'full', r: app.code, f: CLIENT_ID, to: m.f });
+    return;
+  }
+  var isNew = GUEST.client !== m.f;
+  GUEST.client = m.f;
+  GUEST.last = now;
+  GUEST.name = m.n || '棋友';
+  app.guestName = String(GUEST.name).slice(0, 10);
+  app.guestRating = (m.lg && typeof m.rt === 'number') ? m.rt : null;
+
+  if(app.ranked && app.guestRating === null){
+    app.ranked = false;
+    addChat('系统', '对手未登录账号，本局按休闲进行', 'sys');
+  }
+  if(isNew) addChat('系统', app.guestName + ' 已加入房间', 'sys');
+
+  sendState(m.f);
+  updatePlayers();
+  updatePanels();
+  updateNet();
+  refresh();
+}
+
+function hostOnMsg(m){
+  switch(m.t){
+    case 'join':
+      handleJoin(m);
+      break;
+    case 'move':
+      if(G.status !== 'playing' || G.turn !== app.guestColor || typeof m.i !== 'number' ||
+         m.i < 0 || m.i >= CELLS || G.board[m.i]){
+        sendState(m.f);
+        break;
+      }
+      applyMove(m.i);
+      sendState('all');
+      break;
+    case 'sync':
+      sendState(m.f);
+      break;
+    case 'undoReq':
+      askUndo();
+      break;
+    case 'undoResp':
+      if(m.ok){ undoOne(true); addChat('系统', '对方同意了悔棋', 'sys'); }
+      else toast('对方拒绝了悔棋');
+      break;
+    case 'rematch':
+      doRematch();
+      break;
+    case 'resign':
+      resignBy(app.guestColor);
+      break;
+    case 'leave':
+    case 'bye':
+      GUEST.client = null;
+      GUEST.last = 0;
+      app.guestName = '';
+      app.guestRating = null;
+      addChat('系统', '对手离开了房间', 'sys');
+      updatePlayers(); updateNet(); refresh();
+      break;
+    case 'chat':
+      addChat(String(m.n || '对手').slice(0, 10), String(m.m || '').slice(0, 40), 'peer');
+      break;
+    case 'emote':
+      showEmote(m.i, String(m.n || '对手').slice(0, 10));
+      break;
+    case 'ping':
+      break;
+  }
+}
+
+function guestOnMsg(m){
+  if(m.to && m.to !== 'all' && m.to !== CLIENT_ID) return;
+  switch(m.t){
+    case 'state':
+      applyState(m);
+      break;
+    case 'rank':
+      if(!app.rankApplied){
+        app.rankApplied = true;
+        if(m.w === 0){
+          app.rankInfo = { delta: 0, after: myRating() };
+          updateResultRank();
+        }else{
+          var mine = (m.w === app.myColor);
+          settleRank(mine ? 'win' : 'loss', app.hostName, m.mid || (String(app.code) + '-' + G.round + '-R'));
+          toast(mine ? '排位积分 +10' : '排位积分 -5');
+        }
+        renderAccount();
+        updatePlayers();
+      }
+      break;
+    case 'full':
+      toast('房间已满：已经有两位玩家了');
+      break;
+    case 'undoReq':
+      askUndo();
+      break;
+    case 'undoResp':
+      if(m.ok) toast('对方已同意悔棋');
+      else toast('对方拒绝了悔棋');
+      break;
+    case 'chat':
+      addChat(String(m.n || '房主').slice(0, 10), String(m.m || '').slice(0, 40), 'peer');
+      break;
+    case 'emote':
+      showEmote(m.i, String(m.n || '房主').slice(0, 10));
+      break;
+    case 'bye':
+      app.accepted = false;
+      toast('房主已离开房间');
+      updateNet();
+      break;
+    case 'ping':
+      break;
+  }
+}
+
+function applyState(m){
+  if(typeof m.seq === 'number' && m.seq < G.seq) return;
+  var prevLast = G.lastIdx;
+  var wasAccepted = app.accepted;
+  var prevRound = G.round;
+
+  G.seq = m.seq || 0;
+  decodeBoard(m.b);
+  G.turn = m.tn || 1;
+  G.status = m.st || 'playing';
+  G.winner = m.w || 0;
+  G.winLine = (m.wl && m.wl.length) ? m.wl.slice() : null;
+  G.lastIdx = (typeof m.lm === 'number') ? m.lm : -1;
+  G.count = m.mv || 0;
+  G.moves = [];
+  G.round = m.rd || 1;
+
+  app.hostColor = m.hc || 1;
+  app.guestColor = m.gc || 2;
+  app.myColor = app.guestColor;
+  app.ranked = !!m.rk;
+  if(typeof m.rt === 'number') app.hostRating = m.rt;
+  if(typeof m.gtr === 'number') app.guestRating = m.gtr;
+  if(m.hn) app.hostName = m.hn;
+  if(m.gn) app.guestName = m.gn;
+  app.accepted = true;
+
+  if(m.st === 'playing' && (m.rd !== prevRound || (m.mv || 0) === 0)){
+    app.rankInfo = null;
+    app.rankApplied = false;
+    updateResultRank();
+  }
+
+  if(G.lastIdx >= 0 && G.lastIdx !== prevLast){
+    animIdx = G.lastIdx;
+    animT0 = performance.now();
+    startAnim();
+  }
+  if(G.status === 'over' && m.w) sfx('win');
+
+  if(!wasAccepted){
+    addChat('系统', '已连接房主，对局开始', 'sys');
+    app.overlayDismissed = false;
+  }
+  updatePlayers();
+  updatePanels();
+  refresh();
+  if(G.status === 'over' && !app.overlayDismissed) showResult();
+}
+
+/* ===================== 建房 / 加入 / 离开 ===================== */
+function genCode(){
+  var s = '';
+  for(var i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return s;
+}
+
+function getMyName(){
+  if(curAcc()){ app.name = ACC.cur; return app.name; }
+  var v = (($('#nameInput').value || '').trim()).slice(0, 10);
+  if(v){ try{ localStorage.setItem('gmk_name', v); }catch(e){} }
+  app.name = v || ('棋友' + Math.floor(Math.random() * 900 + 100));
+  return app.name;
+}
+
+function createRoom(){
+  var name = getMyName();
+  if(app.ranked && !curAcc()){
+    app.ranked = false;
+    setRankSeg(0);
+    toast('排位赛需要先登录账号，已改为休闲');
+  }
+  app.mode = 'online';
+  app.role = 'host';
+  app.code = genCode();
+  app.hostColor = 1;
+  app.guestColor = 2;
+  app.myColor = 1;
+  app.hostName = name;
+  app.guestName = '';
+  app.guestRating = null;
+  app.hostRating = myRating();
+  app.accepted = true;
+  GUEST.client = null;
+  GUEST.last = 0;
+  peerLast = 0;
+  G.round = 1;
+  G.seq = 0;
+  resetBoard();
+  Net.open(app.code);
+  updatePanels(); updatePlayers(); refresh();
+  addChat('系统', '房间已创建，等待对手加入', 'sys');
+  toast('房间已创建，把房间号发给好友');
+  try{ sessionStorage.setItem('gmk_room', JSON.stringify({ code: app.code, role: 'host', name: name })); }catch(e){}
+  setTimeout(function(){ if(app.role === 'host' && !GUEST.client) sendState('all'); }, 500);
+}
+
+function joinRoom(code){
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(code.length < 4){ toast('请输入正确的房间号'); return; }
+  var name = getMyName();
+  app.mode = 'online';
+  app.role = 'guest';
+  app.code = code;
+  app.hostColor = 1;
+  app.guestColor = 2;
+  app.myColor = 2;
+  app.hostName = '';
+  app.guestName = name;
+  app.hostRating = null;
+  app.guestRating = myRating();
+  app.accepted = false;
+  peerLast = 0;
+  G.round = 1;
+  G.seq = 0;
+  resetBoard();
+  Net.open(code);
+  updatePanels(); updatePlayers(); refresh();
+  toast('正在连接房间 ' + code + ' …');
+  try{ sessionStorage.setItem('gmk_room', JSON.stringify({ code: code, role: 'guest', name: name })); }catch(e){}
+  setTimeout(function(){
+    if(app.role === 'guest' && !app.accepted){
+      toast('还没有收到房主回应，确认房间号是否正确');
+    }
+  }, 8000);
+}
+
+function leaveRoom(){
+  if(!app.code){
+    app.role = null;
+    updatePanels(); refresh();
+    return;
+  }
+  Net.send({ t: 'leave', f: CLIENT_ID, r: app.code });
+  Net.close();
+  app.role = null;
+  app.code = null;
+  app.accepted = false;
+  GUEST.client = null;
+  GUEST.last = 0;
+  app.guestName = '';
+  app.hostRating = null;
+  app.guestRating = null;
+  app.ranked = false;
+  G.round = 1;
+  G.seq = 0;
+  resetBoard();
+  try{ sessionStorage.removeItem('gmk_room'); }catch(e){}
+  updatePanels(); updatePlayers(); refresh();
+  toast('已离开房间');
+}
+
+function startLocal(){
+  Net.close();
+  app.mode = 'local';
+  app.role = null;
+  app.code = null;
+  app.accepted = true;
+  app.ranked = false;
+  G.round = 1;
+  resetBoard();
+  updatePanels(); updatePlayers(); refresh();
+  try{ sessionStorage.removeItem('gmk_room'); }catch(e){}
+}
+
+/* ===================== 对局操作 ===================== */
+function playAt(i){
+  if(G.status !== 'playing'){ toast('本局已结束，可以再来一局'); return; }
+  if(G.board[i]) return;
+
+  if(app.mode === 'local'){ applyMove(i); return; }
+  if(!app.code || !app.role){ toast('请先创建或加入房间'); return; }
+
+  if(app.role === 'host'){
+    if(G.turn !== app.hostColor){ toast('还没轮到你落子'); return; }
+    applyMove(i);
+    sendState('all');
+  }else{
+    if(!app.accepted){ toast('正在连接房主…'); return; }
+    if(G.turn !== app.guestColor){ toast('还没轮到你落子'); return; }
+    applyMove(i);
+    Net.send({ t: 'move', f: CLIENT_ID, r: app.code, i: i });
+  }
+}
+
+function requestUndo(){
+  if(app.mode === 'local'){ undoOne(false); return; }
+  if(!app.code) return;
+  if(app.role === 'host' && !G.moves.length){ toast('还没有可悔的棋'); return; }
+  if(app.role === 'guest' && !G.count){ toast('还没有可悔的棋'); return; }
+  Net.send({ t: 'undoReq', f: CLIENT_ID, r: app.code });
+  toast('悔棋请求已发出，等待对方同意');
+}
+
+function askUndo(){
+  modal({
+    title: '对方请求悔棋',
+    desc: '同意后将撤回最近一手棋，由落子方重新落子。',
+    buttons: [
+      { label: '同意', cls: 'primary', act: function(){
+          Net.send({ t: 'undoResp', f: CLIENT_ID, r: app.code, ok: true });
+          if(app.role === 'host'){ undoOne(true); addChat('系统', '已同意悔棋', 'sys'); }
+        } },
+      { label: '拒绝', cls: 'ghost', act: function(){
+          Net.send({ t: 'undoResp', f: CLIENT_ID, r: app.code, ok: false });
+        } }
+    ]
+  });
+}
+
+function requestResign(){
+  modal({
+    title: '确认认输？',
+    desc: app.ranked ? '认输按输棋结算，排位积分 -5，对手 +10。' : '本局将立即结束，对手获胜。',
+    buttons: [
+      { label: '认输', cls: 'danger', act: function(){
+          if(app.mode === 'local'){ resignBy(G.turn); }
+          else if(app.role === 'host'){ resignBy(app.hostColor); }
+          else{ Net.send({ t: 'resign', f: CLIENT_ID, r: app.code }); }
+        } },
+      { label: '继续对局', cls: 'ghost', act: function(){} }
+    ]
+  });
+}
+
+function requestRematch(){
+  if(app.mode === 'local'){
+    G.round += 1;
+    resetBoard();
+    refresh();
+    return;
+  }
+  if(!app.code) return;
+  if(app.role === 'host'){ doRematch(); }
+  else{ Net.send({ t: 'rematch', f: CLIENT_ID, r: app.code }); toast('已发送再来一局请求'); }
+}
+
+function doRematch(){
+  if(app.role !== 'host') return;
+  var oldHost = app.hostColor;
+  app.hostColor = app.guestColor;
+  app.guestColor = oldHost;
+  app.myColor = app.hostColor;
+  G.round += 1;
+  resetBoard();
+  addChat('系统', '第 ' + G.round + ' 局开始，黑白互换', 'sys');
+  sendState('all');
+  refresh();
+}
+
+function showResult(){
+  var title = G.winner === 0 ? '和棋' : (G.winner === 1 ? '黑棋胜' : '白棋胜');
+  var sub = '';
+  if(G.winner === 0) sub = '棋盘已满，本局平局';
+  else if(G.winLine) sub = '五子连珠，一击制胜';
+  else sub = '对手认输，本局结束';
+  $('#resultTitle').textContent = title;
+  $('#resultSub').textContent = sub;
+  $('#overlay').classList.remove('hidden');
+  app.overlayDismissed = false;
+  updateResultRank();
+  sfx('win');
+}
+
+function hideOverlay(){
+  $('#overlay').classList.add('hidden');
+  app.overlayDismissed = true;
+}
+
+function updateResultRank(){
+  var box = $('#resultRank');
+  if(!app.rankInfo){ box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  var d = app.rankInfo.delta || 0;
+  var dv = $('#rankDelta');
+  dv.textContent = d > 0 ? ('+' + d) : (d === 0 ? '±0' : ('' + d));
+  dv.className = 'delta' + (d < 0 ? ' neg' : '');
+  var after = app.rankInfo.after;
+  var t = tierInfo(after === null || after === undefined ? 0 : after);
+  $('#rankAfter').textContent = d === 0
+    ? '本局不计分 · 当前 ' + t.name
+    : '当前 ' + t.name + ' · ' + t.points + ' 分';
+}
+
+/* ===================== 界面刷新 ===================== */
+function nameFor(c){
+  if(app.mode === 'local') return c === 1 ? '玩家一' : '玩家二';
+  return c === app.hostColor
+    ? (app.hostName || '房主')
+    : (app.guestName || '等待加入');
+}
+
+function ratingFor(c){
+  if(app.mode === 'local') return null;
+  if(!app.ranked) return null;
+  return c === app.hostColor ? app.hostRating : app.guestRating;
+}
+
+function updatePlayers(){
+  var rows = [['#pBlack', 1, '#tierB'], ['#pWhite', 2, '#tierW']];
+  rows.forEach(function(row){
+    var el = $(row[0]), c = row[1];
+    if(!el) return;
+    var active = G.status === 'playing' && G.turn === c;
+    el.classList.toggle('active', active);
+    $('.pname', el).textContent = nameFor(c);
+    var tier = $(row[2]);
+    var r = ratingFor(c);
+    tier.className = tierClass(r);
+    tier.textContent = tierLabel(r);
+    var you = $('.you', el);
+    you.classList.toggle('hidden', !(app.mode === 'online' && c === app.myColor));
+    var st = $('.pstate', el);
+    st.textContent = active ? '落子中' : '';
+  });
+}
+
+function updatePanels(){
+  var online = app.mode === 'online';
+  var inRoom = online && !!app.code;
+  $('#setupCard').classList.toggle('hidden', !online || inRoom);
+  $('#localCard').classList.toggle('hidden', online);
+  $('#roomCard').classList.toggle('hidden', !inRoom);
+  $('#chatCard').classList.toggle('hidden', !inRoom);
+  $('#roomCode').textContent = app.code || '—';
+  $('#rankTag').classList.toggle('hidden', !app.ranked);
+  $('#nameField').classList.toggle('hidden', !!curAcc());
+}
+
+function updateNet(){
+  var el = $('#netText');
+  if(app.mode !== 'online'){ el.textContent = '本机对战'; el.className = 'net'; return; }
+  if(!app.code){ el.textContent = '未进入房间'; el.className = 'net'; return; }
+  if(!Net.online){ el.textContent = '连接中…'; el.className = 'net warn'; return; }
+
+  var now = Date.now();
+  if(app.role === 'host'){
+    if(!GUEST.client){ el.textContent = '等待对手加入'; el.className = 'net'; }
+    else if(now - GUEST.last < 120000){ el.textContent = '对手在线'; el.className = 'net ok'; }
+    else { el.textContent = '对手可能离线'; el.className = 'net warn'; }
+  }else{
+    if(!app.accepted){ el.textContent = '寻找房主…'; el.className = 'net'; }
+    else if(now - peerLast < 120000){ el.textContent = '房主在线'; el.className = 'net ok'; }
+    else { el.textContent = '房主可能离线'; el.className = 'net warn'; }
+  }
+}
+
+function refresh(){
+  paint();
+
+  var dot = $('#turnDot');
+  var tt = $('#turnText');
+  if(G.status === 'over'){
+    dot.className = 'dot ' + (G.winner === 1 ? 'black' : (G.winner === 2 ? 'white' : 'none'));
+    tt.textContent = G.winner === 0 ? '和棋' : (G.winner === 1 ? '黑棋获胜' : '白棋获胜');
+  }else{
+    dot.className = 'dot ' + (G.turn === 1 ? 'black' : 'white');
+    var mine = app.mode === 'local' || G.turn === app.myColor;
+    tt.textContent = '轮到 ' + (G.turn === 1 ? '黑棋' : '白棋') + (app.mode === 'online' && mine ? '（你）' : '');
+  }
+
+  var rt = $('#roundText');
+  rt.textContent = (app.mode === 'online' && app.code) ? ('第 ' + G.round + ' 局') : '';
+  updateNet();
+  updatePlayers();
+}
+
+function renderAccount(){
+  var a = curAcc();
+  var nameEl = $('#accName'), subEl = $('#accSub'), avEl = $('#accAvatar');
+  var badge = $('#rankBadge'), fill = $('#rankBarFill');
+  var ptsEl = $('#rankPoints'), nextEl = $('#rankNext'), recEl = $('#recordRow');
+  var action = $('#accAction'), form = $('#loginForm');
+
+  if(a){
+    avEl.textContent = ACC.cur.slice(0, 1);
+    nameEl.textContent = ACC.cur;
+    subEl.textContent = (a.wins || 0) + ' 胜 ' + (a.losses || 0) + ' 负';
+    var t = tierInfo(a.rating || 0);
+    badge.textContent = t.name;
+    badge.className = 'rank-badge g' + t.group;
+    fill.style.width = t.pct + '%';
+    ptsEl.textContent = t.points + ' 分';
+    nextEl.textContent = t.nextMin > t.min
+      ? ('距 ' + t.nextName + ' ' + (t.nextMin - t.points))
+      : ('王者积分 · ' + t.points + ' 分');
+    recEl.textContent = '最高 ' + tierInfo(a.best || 0).name + ' · 连胜 ' + (a.streak || 0);
+    action.textContent = '切换';
+    form.classList.add('hidden');
+    app.loginOpen = false;
+  }else{
+    avEl.textContent = '?';
+    nameEl.textContent = '未登录';
+    subEl.textContent = '登录后记录段位与战绩';
+    badge.textContent = '黑铁';
+    badge.className = 'rank-badge';
+    fill.style.width = '0%';
+    ptsEl.textContent = '0 分';
+    nextEl.textContent = '距 青铜 100';
+    recEl.textContent = '胜 0 · 负 0 · 连胜 0';
+    action.textContent = app.loginOpen ? '收起' : '登录';
+    form.classList.toggle('hidden', !app.loginOpen);
+  }
+  if(G.status === 'over') updateResultRank();
+}
+
+/* ===================== 聊天 / 表情 ===================== */
+function addChat(who, text, kind){
+  var list = $('#chatList');
+  var empty = $('.empty-chat', list);
+  if(empty) empty.remove();
+
+  var el = document.createElement('div');
+  el.className = 'chat-item ' + (kind === 'sys' ? 'sys' : (kind === 'me' ? 'me' : 'peer'));
+  if(kind === 'sys'){
+    el.textContent = text;
+  }else{
+    var b = document.createElement('b');
+    b.textContent = who + '：';
+    var sp = document.createElement('span');
+    sp.textContent = text;
+    el.appendChild(b);
+    el.appendChild(sp);
+  }
+  list.appendChild(el);
+  while(list.children.length > 80) list.removeChild(list.firstChild);
+  list.scrollTop = list.scrollHeight;
+}
+
+var emoteHideTimer = 0;
+function showEmote(idx, who){
+  var e = EMOTES[idx];
+  if(!e) return;
+  $('#emoteImg').src = e.url;
+  $('#emoteWho').textContent = who ? (who + ' · ' + e.name) : e.name;
+  var box = $('#emoteBubble');
+  box.classList.add('on');
+  sfx('emote');
+  clearTimeout(emoteHideTimer);
+  emoteHideTimer = setTimeout(function(){ box.classList.remove('on'); }, 3200);
+}
+
+var lastEmoteAt = 0;
+function sendEmote(idx){
+  if(app.mode !== 'online' || !app.code){ toast('进入房间后才能发表情'); return; }
+  var now = Date.now();
+  if(now - lastEmoteAt < 2500){ return; }
+  lastEmoteAt = now;
+  showEmote(idx, '我');
+  Net.send({ t: 'emote', f: CLIENT_ID, r: app.code, i: idx, n: app.name || '棋友' });
+}
+
+function buildEmoteGrid(){
+  var grid = $('#emoteGrid');
+  grid.innerHTML = '';
+  EMOTES.forEach(function(e, i){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'emote-btn';
+    btn.title = e.name;
+    var img = document.createElement('img');
+    img.src = e.url;
+    img.alt = e.name;
+    img.loading = 'lazy';
+    btn.appendChild(img);
+    btn.addEventListener('click', function(){ sendEmote(i); });
+    grid.appendChild(btn);
+  });
+}
+
+/* ===================== 弹窗 / 提示 ===================== */
+function modal(opt){
+  var wrap = document.createElement('div');
+  wrap.className = 'modal';
+  var card = document.createElement('div');
+  card.className = 'modal-card';
+
+  var h = document.createElement('div');
+  h.className = 'modal-title';
+  h.textContent = opt.title || '';
+
+  var d = document.createElement('div');
+  d.className = 'modal-desc';
+  d.textContent = opt.desc || '';
+
+  var row = document.createElement('div');
+  row.className = 'modal-actions';
+  (opt.buttons || []).forEach(function(b){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn ' + (b.cls || '');
+    btn.textContent = b.label;
+    btn.onclick = function(){ wrap.remove(); if(b.act) b.act(); };
+    row.appendChild(btn);
+  });
+
+  card.appendChild(h);
+  if(opt.desc) card.appendChild(d);
+  card.appendChild(row);
+  wrap.appendChild(card);
+  wrap.addEventListener('click', function(e){ if(e.target === wrap) wrap.remove(); });
+  document.body.appendChild(wrap);
+}
+
+var toastTimer = 0;
+function toast(msg){
+  var el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2200);
+}
+
+function copyText(text, okMsg){
+  var done = function(){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand('copy'); toast(okMsg); }
+    catch(e){ toast('复制失败，请手动选择'); }
+    ta.remove();
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, done);
+  }else{
+    done();
+  }
+}
+
+/* ===================== 交互绑定 ===================== */
+function pointToIdx(ev){
+  var rect = canvas.getBoundingClientRect();
+  var x = ev.clientX - rect.left;
+  var y = ev.clientY - rect.top;
+  var gx = Math.round((x - pad) / cell);
+  var gy = Math.round((y - pad) / cell);
+  if(gx < 0 || gx >= N || gy < 0 || gy >= N) return -1;
+  var px = pad + gx * cell, py = pad + gy * cell;
+  if(Math.hypot(x - px, y - py) > cell * 0.62) return -1;
+  return gy * N + gx;
+}
+
+canvas.addEventListener('pointermove', function(e){
+  if(e.pointerType === 'touch') return;
+  var i = pointToIdx(e);
+  if(i !== hoverIdx){ hoverIdx = i; if(!animRAF) paint(); }
+});
+canvas.addEventListener('pointerleave', function(){
+  if(hoverIdx !== -1){ hoverIdx = -1; if(!animRAF) paint(); }
+});
+canvas.addEventListener('click', function(e){
+  var i = pointToIdx(e);
+  if(i >= 0) playAt(i);
+});
+
+$('#modeOnline').addEventListener('click', function(){
+  if(app.mode === 'online') return;
+  $('#modeOnline').classList.add('on');
+  $('#modeLocal').classList.remove('on');
+  app.mode = 'online';
+  app.role = null;
+  app.code = null;
+  app.ranked = false;
+  G.round = 1;
+  resetBoard();
+  updatePanels(); updatePlayers(); refresh();
+});
+$('#modeLocal').addEventListener('click', function(){
+  if(app.mode === 'local') return;
+  $('#modeLocal').classList.add('on');
+  $('#modeOnline').classList.remove('on');
+  startLocal();
+});
+
+function setRankSeg(v){
+  app.ranked = !!v;
+  var btns = $('#rankSeg').querySelectorAll('button');
+  for(var i = 0; i < btns.length; i++){
+    btns[i].classList.toggle('on', btns[i].getAttribute('data-v') === String(v ? 1 : 0));
+  }
+  $('#rankTag').classList.toggle('hidden', !app.ranked);
+}
+
+$('#rankSeg').addEventListener('click', function(e){
+  var btn = e.target.closest('button');
+  if(!btn) return;
+  var v = btn.getAttribute('data-v') === '1';
+  if(v && !curAcc()){
+    toast('排位赛需要先登录账号');
+    setRankSeg(0);
+    return;
+  }
+  setRankSeg(v);
+});
+
+$('#createBtn').addEventListener('click', createRoom);
+$('#joinBtn').addEventListener('click', function(){ joinRoom($('#codeInput').value); });
+$('#codeInput').addEventListener('keydown', function(e){
+  if(e.key === 'Enter') joinRoom($('#codeInput').value);
+});
+$('#codeInput').addEventListener('input', function(){
+  this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+});
+$('#nameInput').addEventListener('change', function(){
+  var v = this.value.trim().slice(0, 10);
+  try{ localStorage.setItem('gmk_name', v); }catch(e){}
+});
+$('#copyBtn').addEventListener('click', function(){
+  if(app.code) copyText(app.code, '房间号已复制');
+});
+$('#leaveBtn').addEventListener('click', leaveRoom);
+$('#undoBtn').addEventListener('click', requestUndo);
+$('#resignBtn').addEventListener('click', requestResign);
+$('#rematchBtn').addEventListener('click', requestRematch);
+$('#againBtn').addEventListener('click', function(){ hideOverlay(); requestRematch(); });
+$('#closeOverlay').addEventListener('click', hideOverlay);
+$('#lUndo').addEventListener('click', function(){ undoOne(false); });
+$('#lResign').addEventListener('click', requestResign);
+$('#lReset').addEventListener('click', function(){
+  G.round += 1;
+  resetBoard();
+  refresh();
+});
+
+$('#chatSend').addEventListener('click', sendChat);
+$('#chatInput').addEventListener('keydown', function(e){ if(e.key === 'Enter') sendChat(); });
+
+function sendChat(){
+  var inp = $('#chatInput');
+  var text = (inp.value || '').trim().slice(0, 40);
+  if(!text) return;
+  inp.value = '';
+  addChat('我', text, 'me');
+  if(app.mode === 'online' && app.code){
+    Net.send({ t: 'chat', f: CLIENT_ID, r: app.code, m: text, n: app.name || '棋友' });
+  }
+}
+
+/* ---------- 账号交互 ---------- */
+$('#accAction').addEventListener('click', function(){
+  if(curAcc()){
+    ACC.cur = null;
+    saveAcc();
+    app.loginOpen = false;
+    renderAccount();
+    updatePanels();
+    if(app.ranked) setRankSeg(0);
+    toast('已退出登录');
+  }else{
+    app.loginOpen = !app.loginOpen;
+    renderAccount();
+  }
+});
+
+$('#doLogin').addEventListener('click', async function(){
+  var n = ($('#loginName').value || '').trim().slice(0, 10);
+  var p = $('#loginPw').value || '';
+  if(n.length < 2){ toast('昵称至少 2 个字符'); return; }
+  if(p.length < 4){ toast('密码至少 4 位'); return; }
+
+  CLOUD.on = true;
+  var acc = ACC.list[n] || null;
+  var online = false;
+  try{
+    var r = await rpc('gmk_auth', { p_name: n, p_pw: p });
+    if(!r || !r.ok){
+      toast(r && r.err === 'none' ? '账号不存在，请先注册' : '密码不正确');
+      return;
+    }
+    acc = accFrom(r.acc);
+    acc.token = r.token;
+    try{ acc.pw = await hashPw(n, p); }catch(e){}
+    ACC.list[n] = acc;
+    online = true;
+  }catch(e){
+    if(!acc){ toast('云端连不上，且本机没有这个账号'); return; }
+    var ok = await checkPw(n, p, acc.pw);
+    if(!ok){ toast('密码不正确'); return; }
+    toast('云端连不上，先用本机存档登录，排位暂不能结算');
+  }
+
+  acc.history = (ACC.list[n] && ACC.list[n].history) || [];
+  ACC.cur = n;
+  saveAcc();
+  $('#loginPw').value = '';
+  app.loginOpen = false;
+  renderAccount();
+  updatePanels();
+  updatePlayers();
+  if(online) toast('欢迎回来，' + n);
+  if(app.code) Net.send({ t: 'sync', f: CLIENT_ID, r: app.code });
+});
+
+$('#doRegister').addEventListener('click', async function(){
+  var n = ($('#loginName').value || '').trim().slice(0, 10);
+  var p = $('#loginPw').value || '';
+  if(n.length < 2){ toast('昵称至少 2 个字符'); return; }
+  if(p.length < 4){ toast('密码至少 4 位'); return; }
+
+  CLOUD.on = true;
+  var r;
+  try{
+    r = await rpc('gmk_register', { p_name: n, p_pw: p });
+  }catch(e){
+    toast('云端连不上，暂时无法注册');
+    return;
+  }
+  if(!r || !r.ok){
+    toast(r && r.err === 'exists' ? '该昵称已被注册，请直接登录'
+      : (r && r.err === 'pw' ? '密码至少 4 位' : '昵称需 2–10 个字符'));
+    return;
+  }
+  var acc = accFrom(r.acc);
+  acc.token = r.token;
+  acc.history = [];
+  try{ acc.pw = await hashPw(n, p); }catch(e){}
+  ACC.list[n] = acc;
+  ACC.cur = n;
+  saveAcc();
+  $('#loginPw').value = '';
+  app.loginOpen = false;
+  renderAccount();
+  updatePanels();
+  toast('账号已创建：' + n);
+});
+
+$('#doQQ').addEventListener('click', function(){
+  modal({
+    title: 'QQ 登录暂未开通',
+    desc: 'QQ 登录需要 QQ互联 的应用 ID、密钥和服务端回调来完成授权，单文件网页没有服务端，无法安全接入。当前版本提供本机账号：登录后可在本机记录段位与战绩。',
+    buttons: [{ label: '知道了', cls: 'primary', act: function(){} }]
+  });
+});
+
+/* ===================== 心跳 ===================== */
+setInterval(function(){
+  if(app.mode !== 'online' || !app.code) return;
+  updateNet();
+}, 15000);
+
+/* ===================== 初始化 ===================== */
+function init(){
+  try{
+    var savedName = localStorage.getItem('gmk_name');
+    if(savedName) $('#nameInput').value = savedName;
+  }catch(e){}
+
+  loadAcc();
+  buildEmoteGrid();
+
+  var room = '';
+  try{ room = new URLSearchParams(location.search).get('room') || ''; }catch(e){}
+  room = room.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(room) $('#codeInput').value = room;
+
+  var last = null;
+  try{ last = JSON.parse(sessionStorage.getItem('gmk_room') || 'null'); }catch(e){}
+
+  layoutCanvas();
+  paint();
+  renderAccount();
+  updatePanels();
+  updatePlayers();
+  refresh();
+
+  if('ResizeObserver' in window){
+    new ResizeObserver(function(){ layoutCanvas(); paint(); }).observe($('#boardWrap'));
+  }
+  window.addEventListener('resize', function(){ layoutCanvas(); paint(); });
+
+  if(!room && last && last.role === 'guest' && last.code){
+    setTimeout(function(){ joinRoom(last.code); }, 500);
+  }
+
+  addChat('系统', '欢迎来到五子棋，创建房间后把房间号发给好友即可开局', 'sys');
+
+  if(ACC.cur){
+    CLOUD.on = true;
+    cloudGet(ACC.cur).then(function(row){
+      if(!row) return;
+      applyServerAcc(row);
+      renderAccount();
+      updatePlayers();
+      if(G.status === 'over') updateResultRank();
+    }).catch(function(){});
+  }
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
