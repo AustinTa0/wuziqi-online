@@ -16,17 +16,13 @@ jobs:
     steps:
       - name: fetch-page
         id: fetch
-        continue-on-error: true
         env:
-          SRC: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/NOcobK43boXXR1xjlbKcvQBnnof"
+          SRC: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/KR0CbKmJaoxYB6x2YK3c0Nf7nQf"
         run: |
           mkdir -p site
-          code=$(curl -sSL -m 60 -o site/index.html -w "%{http_code}" "$SRC") || true
-          echo "fetch_code=$code size=$(stat -c%s site/index.html 2>/dev/null || echo 0)" > report.txt
-          test "$(stat -c%s site/index.html 2>/dev/null || echo 0)" -gt 65000
+          curl -fsSL -m 60 "$SRC" -o site/index.html
+          test "$(stat -c%s site/index.html)" -gt 65000
       - name: mirror-to-site-branch
-        id: mirror
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -40,21 +36,13 @@ jobs:
           git add index.html
           git commit -q -m "build page [skip ci]"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" site
-      - name: upload-artifact
-        id: upload
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - name: deploy-pages
-        id: deploy
-        uses: actions/deploy-pages@v4
       - name: report
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          echo "fetch=${{ steps.fetch.outcome }} mirror=${{ steps.mirror.outcome }} upload=${{ steps.upload.outcome }} deploy=${{ steps.deploy.outcome }}" >> report.txt
+          echo "fetch=${{ steps.fetch.outcome }} size=$(stat -c%s site/index.html 2>/dev/null || echo 0)" > report.txt
           git init -q rep
           cd rep
           git checkout -q -b logs
