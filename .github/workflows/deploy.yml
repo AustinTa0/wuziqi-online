@@ -17,7 +17,7 @@ jobs:
       - name: fetch-page
         id: fetch
         env:
-          SRC: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/KR0CbKmJaoxYB6x2YK3c0Nf7nQf"
+          SRC: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ESvXbT87YoQtcWxaWBhcfEJfnxc"
         run: |
           mkdir -p site
           curl -fsSL -m 60 "$SRC" -o site/index.html
