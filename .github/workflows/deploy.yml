@@ -21,26 +21,39 @@ jobs:
           mkdir -p site
           curl -fsSL "$SRC" -o site/index.html
           test "$(stat -c%s site/index.html)" -gt 65000
-          head -c 40 site/index.html
-      - name: mirror-to-site-branch
+          echo "fetched=$(stat -c%s site/index.html)" > report.txt
+      - name: enable-pages
+        id: pages
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          git init -q mirror
-          cd mirror
-          git checkout -q -b site
-          cp ../site/index.html index.html
-          git config user.email "bot@users.noreply.github.com"
-          git config user.name "deploy-bot"
-          git add index.html
-          git commit -q -m "build page [skip ci]"
-          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" site
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
+          code=$(curl -s -o resp.json -w "%{http_code}" -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/pages" -d '{"build_type":"workflow"}')
+          echo "enable_code=$code" >> report.txt
+          cat resp.json >> report.txt
+      - name: upload-artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - uses: actions/deploy-pages@v4
+      - name: deploy-pages
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: report
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "pages_outcome=${{ steps.pages.outcome }}" >> report.txt
+          echo "deploy_outcome=${{ steps.deploy.outcome }}" >> report.txt
+          git init -q rep
+          cd rep
+          git checkout -q -b logs
+          cp ../report.txt .
+          git config user.email "bot@users.noreply.github.com"
+          git config user.name "deploy-bot"
+          git add report.txt
+          git commit -q -m "log [skip ci]" || true
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" logs
